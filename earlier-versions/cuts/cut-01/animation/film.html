@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>The film, drawn live</title><style>html{background:#1c1a1e}body{margin:0;display:grid;place-items:center;min-height:100vh}canvas{display:block;width:min(100vw,177.8vh);height:auto}</style><canvas id="c" width="1920" height="1080"></canvas>
+<script type="module">
+import { Sheet } from './engine/tools.js'
+import * as film from './film.js'
+const sh = new Sheet(document.getElementById('c')), q = new URLSearchParams(location.search); window.sh = sh
+window.picture = (F, k = 1) => film.render(sh, F, k)
+window.info = () => ({ total: film.TOTAL, fps: film.FPS, shots: film.SHOTS.map(s => ({ id: s.id, at: s.at, frames: s.frames })) })
+window.still = (F, k = 1, type = 'image/jpeg', quality = .9) => { picture(F, k); return sh.canvas.toDataURL(type, quality) }
+window.READY = true
+if (!q.has('still')) { const t0 = performance.now(); let last = -1; const go = () => { const F = Math.floor((performance.now() - t0) / 1000 * film.FPS) % film.TOTAL; if (F !== last) { picture(F, 1); last = F } requestAnimationFrame(go) }; go() } else picture(+q.get('still'), 1)
+</script>

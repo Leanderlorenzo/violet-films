@@ -1,0 +1,12 @@
+// node tools/animation-shot.mjs <style[,style…]|all> <board[,board…]|all> <out.png> [--k 1] [--cols n] [--scale .5]
+// one picture, or a sheet of several; boards may be test names
+import { writeFileSync } from 'node:fs'
+import { serve } from './serve.mjs'
+import { chrome } from './chrome.mjs'
+const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a.splice(i, 2)[1] }, k = +opt('k', 1), cols = +opt('cols', 0), sc = +opt('scale', 0), [st, bd, out] = a, srv = await serve(0), c = await chrome()
+try { await c.open(`http://127.0.0.1:${srv.address().port}/animation/stand.html`); const inf = await c.ev('info()'), S = st === 'all' ? inf.styles.map(s => s.id) : st.split(','), B = bd === 'all' ? inf.boards.map(b => b.id) : bd.split(','), t = Date.now()
+  if (S.length * B.length === 1) { const d = await c.ev(`still(${JSON.stringify(S[0])}, ${JSON.stringify(B[0])}, ${k})`); writeFileSync(out, Buffer.from(d.split(',')[1], 'base64')) }
+  else { const n = cols || (S.length > 1 && B.length > 1 ? B.length : Math.ceil(Math.sqrt(S.length * B.length))), kk = sc || Math.min(.5, 1 / n)
+    const d = await c.ev(`(() => { const S=${JSON.stringify(S)}, B=${JSON.stringify(B)}, n=${n}, kk=${kk}, k=${k}; const items=[]; for (const s of S) for (const b of B) items.push([s,b]); let x=0,y=0,rowH=0,W=0; const place=[], w0=Math.round(1920*kk); for (const [i,[s,b]] of items.entries()) { const [cw,ch]=shot(s,b,k), w=Math.round(cw/k*kk), h=Math.round(ch/k*kk); if (i%n===0 && i) { x=0; y+=rowH+6; rowH=0 } const im=document.createElement('canvas'); im.width=w; im.height=h; const g=im.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(sh.canvas,0,0,w,h); place.push([im,x,y,s,b]); x+=w+6; W=Math.max(W,x-6); rowH=Math.max(rowH,h) } const g=document.createElement('canvas'); g.width=W; g.height=y+rowH; const d=g.getContext('2d'); d.fillStyle='#777'; d.fillRect(0,0,g.width,g.height); for (const [im,px,py,s,b] of place) { d.drawImage(im,px,py); d.fillStyle='rgba(0,0,0,.6)'; const t=s+' · '+b; d.font='13px monospace'; d.fillRect(px,py,d.measureText(t).width+10,20); d.fillStyle='#fff'; d.fillText(t,px+5,py+14) } return g.toDataURL('image/png') })()`); writeFileSync(out, Buffer.from(d.split(',')[1], 'base64')) }
+  console.log(out, S.length * B.length, 'pictures', Date.now() - t, 'ms') } catch (e) { console.error(String(e.message ?? e).slice(0, 2400)); process.exitCode = 1 }
+if (c.logs.length) console.log(c.logs.join('\n').slice(0, 2000)); c.close(); srv.close(); setTimeout(() => process.exit(), 300)
